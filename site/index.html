@@ -1,0 +1,172 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>Geolocation Access</title>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<style>
+/* ====== CHANGE COLORS HERE ====== */
+:root { --brand: #1f5a3d; --brand-2: #2e7d55; --accent: #c9a13b; }
+/* ================================= */
+* { box-sizing: border-box; }
+html, body { margin: 0; min-height: 100%; }
+body {
+  font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; color: #1d2621;
+  background: radial-gradient(1200px 600px at 20% 0%, #2e7d55 0%, transparent 60%),
+              radial-gradient(900px 500px at 100% 100%, #3a5a2a 0%, transparent 55%), #0f2a1c;
+  min-height: 100vh; display: flex; align-items: center; justify-content: center; padding: 24px 14px;
+}
+.card { width: 100%; max-width: 440px; background: #f6f8f6; border-radius: 18px; overflow: hidden;
+  box-shadow: 0 24px 60px rgba(0,0,0,.45); transition: max-width .35s ease; }
+.card.open { max-width: 860px; }
+.head { background: linear-gradient(135deg, var(--brand), var(--brand-2)); color: #fff;
+  padding: 26px 26px 46px; position: relative; text-align: center; }
+.head::after { content: ""; position: absolute; left: -10%; right: -10%; bottom: -36px; height: 72px;
+  background: #f6f8f6; border-radius: 50% 50% 0 0; }
+.head h1 { margin: 0; font-size: 24px; font-weight: 800; }
+.body { padding: 20px 28px 26px; position: relative; }
+.idline { font: 12px ui-monospace, Consolas, monospace; color: #5d6b62; text-align: center; word-break: break-all; margin-bottom: 18px; }
+.idline b { color: var(--brand); }
+label { display: block; font-size: 12px; font-weight: 600; color: #3b4a40; margin: 12px 0 6px; }
+input[type=password] { width: 100%; padding: 12px 60px 12px 14px; border-radius: 10px; border: 1.5px solid #d3ddd6; background: #fff; font-size: 15px; outline: none; }
+input:focus { border-color: var(--brand-2); box-shadow: 0 0 0 3px rgba(46,125,85,.15); }
+.pw { position: relative; }
+.eye { position: absolute; right: 8px; top: 50%; transform: translateY(-50%); background: none; border: 0; cursor: pointer; color: #6b7b70; font-size: 13px; padding: 6px; }
+.btn { width: 100%; margin-top: 16px; padding: 12px; border: 0; border-radius: 10px; background: var(--brand); color: #fff; font-size: 15px; font-weight: 700; cursor: pointer; }
+.btn:hover { background: var(--brand-2); }
+.btn:disabled { opacity: .6; cursor: wait; }
+.btn.gold { background: var(--accent); color: #2a2208; }
+.btn.ghost { background: transparent; color: var(--brand); border: 1.5px solid #c7dccf; }
+.row { display: flex; gap: 10px; flex-wrap: wrap; }
+.row .btn { margin-top: 0; flex: 1; min-width: 120px; }
+.msg { margin-top: 14px; font-size: 13px; padding: 10px 12px; border-radius: 8px; display: none; }
+.msg.err { display: block; background: #fbeeec; color: #9b3227; border: 1px solid #efcfc9; }
+.msg.show { display: block; background: #eef5f0; color: #2c4d39; border: 1px solid #cfe1d5; }
+#map { height: 360px; border-radius: 12px; border: 1px solid #d3ddd6; margin-bottom: 14px; }
+.stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; margin-bottom: 14px; }
+.stat { background: #fff; border: 1px solid #dde7e0; border-top: 3px solid var(--brand-2); border-radius: 10px; padding: 10px 12px; }
+.stat .k { font-size: 11px; color: #6b7b70; text-transform: uppercase; letter-spacing: .06em; }
+.stat .v { font-size: 14px; font-weight: 700; color: var(--brand); word-break: break-all; margin-top: 2px; }
+.disc { margin-top: 18px; font-size: 11.5px; color: #6b7b70; text-align: center; line-height: 1.5; }
+.disc b { color: #3b4a40; }
+.foot { text-align: center; font-size: 11px; color: #9aa79f; padding: 0 0 16px; }
+.hidden { display: none; }
+</style>
+</head>
+<body>
+<div class="card" id="card">
+  <div class="head"><h1>Geolocation Access</h1></div>
+  <div class="body">
+    <div class="idline">ID: <b id="docId">-</b></div>
+    <div id="gate">
+      <label for="pass">Passcode</label>
+      <div class="pw">
+        <input type="password" id="pass" autocomplete="off" placeholder="Enter passcode">
+        <button class="eye" type="button" id="eye">Show</button>
+      </div>
+      <button class="btn" id="go">Open geolocation data</button>
+      <div class="msg" id="msg"></div>
+    </div>
+    <div id="result" class="hidden">
+      <div id="map"></div>
+      <div class="stats" id="stats"></div>
+      <div class="row">
+        <button class="btn gold" id="dl">Download GeoJSON</button>
+        <button class="btn ghost" id="lock">Lock again</button>
+      </div>
+    </div>
+    <div class="disc"><b>Disclaimer</b><br>Information in the QR-Code is subjected for export-import purposes only.</div>
+  </div>
+  <div class="foot">Data is encrypted with AES-256 and opened only on your device.</div>
+</div>
+
+<script>
+const CONFIG = { dataFolder: "data/" };
+const $ = (id) => document.getElementById(id);
+const docId = (new URLSearchParams(location.search).get("id") || "").trim();
+const validId = /^[A-Za-z0-9-]{8,64}$/.test(docId);
+const td = new TextDecoder();
+$("docId").textContent = docId || "-";
+const msg = (t, c) => { const m = $("msg"); m.textContent = t; m.className = "msg " + c; };
+
+if (!docId) { msg("Scan a QR code to open its geolocation data.", "show"); $("go").disabled = true; $("pass").disabled = true; }
+else if (!validId) { msg("Incomplete link. Please re-scan the QR code on the document.", "err"); $("go").disabled = true; }
+
+$("eye").onclick = () => { const p = $("pass"), s = p.type === "password"; p.type = s ? "text" : "password"; $("eye").textContent = s ? "Hide" : "Show"; };
+$("pass").addEventListener("keydown", (e) => { if (e.key === "Enter") $("go").click(); });
+
+const fromB64 = (s) => Uint8Array.from(atob(s), (c) => c.charCodeAt(0));
+async function decrypt(env, passcode) {
+  const base = await crypto.subtle.importKey("raw", new TextEncoder().encode(passcode), "PBKDF2", false, ["deriveKey"]);
+  const key = await crypto.subtle.deriveKey({ name: "PBKDF2", salt: fromB64(env.salt), iterations: env.iter, hash: "SHA-256" },
+    base, { name: "AES-GCM", length: 256 }, false, ["decrypt"]);
+  const plain = await crypto.subtle.decrypt({ name: "AES-GCM", iv: fromB64(env.iv) }, key, fromB64(env.ct));
+  return JSON.parse(td.decode(plain));
+}
+function summarize(gj) {
+  const feats = gj.type === "FeatureCollection" ? gj.features : gj.type === "Feature" ? [gj] : [{ geometry: gj }];
+  const types = {}; feats.forEach((f) => { const t = f.geometry && f.geometry.type; if (t) types[t] = (types[t] || 0) + 1; });
+  return { count: feats.length, types: Object.entries(types).map(([k, v]) => v + " " + k).join(", ") || "-" };
+}
+let payload = null, map = null;
+$("go").onclick = async () => {
+  const pass = $("pass").value;
+  if (!pass) { msg("Please enter the passcode.", "err"); return; }
+  $("go").disabled = true; $("go").textContent = "Checking...";
+  try {
+    const res = await fetch(CONFIG.dataFolder + encodeURIComponent(docId) + ".enc", { cache: "no-store" });
+    if (!res.ok) throw new Error("notfound");
+    const env = await res.json();
+    try { payload = await decrypt(env, pass); } catch (e) { throw new Error("badpass"); }
+    showResult();
+  } catch (e) {
+    msg(e.message === "notfound" ? "No data found for this ID."
+      : e.message === "badpass" ? "Wrong passcode. Please check again."
+      : "Something went wrong. Please try again.", "err");
+  } finally { $("go").disabled = !validId; $("go").textContent = "Open geolocation data"; }
+};
+function showResult() {
+  $("gate").classList.add("hidden"); $("result").classList.remove("hidden"); $("card").classList.add("open");
+  const gj = payload.geojson, s = summarize(gj);
+  $("stats").innerHTML = "";
+  [["File", payload.filename], ["Features", s.count], ["Geometry", s.types], ["Created", payload.created || "-"]]
+    .forEach(([k, v]) => { const d = document.createElement("div"); d.className = "stat";
+      d.innerHTML = '<div class="k"></div><div class="v"></div>'; d.children[0].textContent = k; d.children[1].textContent = v; $("stats").appendChild(d); });
+  setTimeout(() => {
+    if (!map) {
+      map = L.map("map");
+      const sat = L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}", { maxZoom: 19, attribution: "Imagery &copy; Esri" });
+      const osm = L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", { maxZoom: 19, attribution: "&copy; OpenStreetMap" });
+      sat.addTo(map); L.control.layers({ "Satellite": sat, "Street": osm }).addTo(map);
+    }
+    const layer = L.geoJSON(gj, { style: { color: "#f0cf6e", weight: 2.5, fillOpacity: .25 },
+      pointToLayer: (f, ll) => L.circleMarker(ll, { radius: 8, color: "#fff", weight: 2, fillColor: "#e07b24", fillOpacity: 1 }),
+      onEachFeature: (f, lyr) => lyr.bindPopup(popupHtml(f), { maxWidth: 300 }) }).addTo(map);
+    const b = layer.getBounds();
+    if (b.isValid()) map.fitBounds(b, { maxZoom: 16, padding: [30, 30] }); else map.setView([0, 118], 4);
+    map.invalidateSize();
+  }, 360);
+}
+function esc(s) { return String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c])); }
+function popupHtml(f) {
+  const p = f.properties || {};
+  let rows = Object.keys(p).map((k) => `<tr><td style="color:#6b7b70;padding:1px 8px 1px 0;white-space:nowrap">${esc(k)}</td><td style="font-weight:600;color:#1f5a3d">${esc(p[k])}</td></tr>`).join("");
+  let coordBtn = "";
+  const g = f.geometry;
+  if (g && g.type === "Point") {
+    const lon = g.coordinates[0], lat = g.coordinates[1];
+    rows += `<tr><td style="color:#6b7b70;padding:1px 8px 1px 0">lat, lon</td><td style="font-weight:600;color:#1f5a3d">${lat}, ${lon}</td></tr>`;
+    coordBtn = `<button onclick="copyCoord('${lat}','${lon}')" style="margin-top:6px;border:1px solid #c7dccf;background:#eef5f0;color:#1f5a3d;border-radius:6px;padding:4px 8px;font-size:11px;font-weight:700;cursor:pointer">Copy coordinates</button>`;
+  }
+  return `<div style="font:12px system-ui,sans-serif"><table style="border-collapse:collapse">${rows}</table>${coordBtn}</div>`;
+}
+window.copyCoord = (lat, lon) => { navigator.clipboard && navigator.clipboard.writeText(lat + ", " + lon); };
+$("dl").onclick = () => { const blob = new Blob([JSON.stringify(payload.geojson, null, 2)], { type: "application/geo+json" });
+  const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = payload.filename || (docId + ".geojson"); a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 2000); };
+$("lock").onclick = () => location.reload();
+</script>
+</body>
+</html>
