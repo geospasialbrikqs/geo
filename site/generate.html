@@ -18,7 +18,7 @@ body { font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; co
 .head::after { content: ""; position: absolute; left: -10%; right: -10%; bottom: -36px; height: 72px; background: #f6f8f6; border-radius: 50% 50% 0 0; }
 .head h1 { margin: 0; font-size: 23px; font-weight: 800; }
 .head p { margin: 6px 0 0; font-size: 12.5px; color: #d7e8dd; }
-.body { padding: 20px 28px 26px; }
+.body { position: relative; z-index: 1; padding: 20px 28px 26px; }
 label { display: block; font-size: 12px; font-weight: 600; color: #3b4a40; margin: 12px 0 6px; }
 input[type=password], input[type=text], input[type=file] { width: 100%; padding: 12px 14px; border-radius: 10px; border: 1.5px solid #d3ddd6; background: #fff; font-size: 15px; outline: none; }
 input[type=file] { padding: 9px 12px; font-size: 13px; }
@@ -29,6 +29,27 @@ input:focus { border-color: var(--brand-2); box-shadow: 0 0 0 3px rgba(46,125,85
 .btn:hover { background: var(--brand-2); } .btn:disabled { opacity: .6; cursor: wait; }
 .btn.gold { background: var(--accent); color: #2a2208; } .btn.ghost { background: transparent; color: var(--brand); border: 1.5px solid #c7dccf; }
 .row { display: flex; gap: 10px; flex-wrap: wrap; } .row .btn { margin-top: 0; flex: 1; min-width: 130px; }
+.tabs { position: relative; z-index: 2; display: flex; gap: 6px; background: #e4ece6; padding: 4px; border-radius: 12px; margin-bottom: 6px; }
+.tab { flex: 1; padding: 9px; border: 0; border-radius: 9px; background: transparent; color: #3b4a40; font-weight: 700; font-size: 13px; cursor: pointer; }
+.tab.on { background: #fff; color: var(--brand); box-shadow: 0 1px 4px rgba(0,0,0,.12); }
+.card { transition: max-width .2s; } .card.wide { max-width: 980px; }
+.mtools { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-top: 10px; }
+.mtools input[type=text] { flex: 1; min-width: 160px; padding: 9px 12px; font-size: 13.5px; }
+.mtools .btn { width: auto; margin-top: 0; padding: 9px 14px; font-size: 13px; }
+.mstat { font-size: 12.5px; color: #3b4a40; background: #eef5f0; border: 1px solid #cfe1d5; border-radius: 8px; padding: 9px 12px; margin-top: 4px; }
+.mtable { margin-top: 10px; border: 1px solid #dde7e0; border-radius: 10px; max-height: 460px; overflow: auto; background: #fff; }
+.mtable table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+.mtable th { position: sticky; top: 0; background: #58504f; color: #fff; text-align: left; padding: 9px 10px; font-weight: 700; z-index: 1; }
+.mtable td { padding: 8px 10px; border-top: 1px solid #eef3ef; vertical-align: middle; }
+.mtable tr:nth-child(even) td { background: #fafcfa; }
+.mtable td.nm { font-weight: 600; color: var(--brand); word-break: break-word; }
+.mtable td.id { font: 11px ui-monospace, Consolas, monospace; color: #6b7b70; word-break: break-all; }
+.mtable td.no { color: #6b7b70; width: 36px; } .mtable td.ck, .mtable th.ck { width: 30px; text-align: center; }
+.mtable a { color: var(--brand-2); font-weight: 700; text-decoration: none; cursor: pointer; white-space: nowrap; font-size: 11.5px; }
+.mtable .empty { padding: 26px; text-align: center; color: #6b7b70; }
+.master { margin-top: 12px; border: 1.5px dashed #c9a13b; border-radius: 10px; padding: 10px 12px; background: #fffdf6; }
+.master .mt { font-size: 12.5px; font-weight: 800; color: #6a5312; }
+.hint { font-size: 11.5px; color: #6b7b70; margin-top: 6px; line-height: 1.45; }
 .msg { margin-top: 14px; font-size: 13px; padding: 10px 12px; border-radius: 8px; display: none; }
 .msg.err { display: block; background: #fbeeec; color: #9b3227; border: 1px solid #efcfc9; }
 .msg.ok { display: block; background: #eef5f0; color: #2c4d39; border: 1px solid #cfe1d5; }
@@ -2186,6 +2207,42 @@ var QRCode = (() => {
 <div class="card">
   <div class="head"><h1>Geolocation QR Generator</h1><p>Upload one or more GeoJSON files, set one passcode, get the QR codes.</p></div>
   <div class="body">
+    <div class="tabs" id="tabs">
+      <button class="tab on" type="button" id="tabNew">New (encrypt)</button>
+      <button class="tab" type="button" id="tabRp">Reprint QR</button>
+      <button class="tab" type="button" id="tabMs">Master</button>
+    </div>
+    <div id="rpForm" class="hidden">
+      <label for="rpFile">.enc file(s) and/or ID list (CSV) — you can select several</label>
+      <input type="file" id="rpFile" multiple accept=".enc,.csv,text/csv">
+      <div class="hint">The QR only needs the ID (the .enc file name), so no passcode is required. From a CSV, PDFs are named after the original GeoJSON file.</div>
+      <label for="rpPass">Passcode <span style="font-weight:400;color:#6b7b70">(optional — only to name .enc-based PDFs after the original file)</span></label>
+      <div class="pw"><input type="password" id="rpPass" autocomplete="off" placeholder="Leave empty to name by ID">
+        <button class="eye" type="button" id="rpEye">Show</button></div>
+      <label for="rpUrl">Viewer link (QR target)</label>
+      <input type="text" id="rpUrl" placeholder="https://your-account.github.io/geo/">
+      <button class="btn" id="rpGo">Make QR</button>
+      <div class="prog hidden" id="rpProg"></div>
+      <div class="msg" id="rmsg"></div>
+    </div>
+    <div id="msForm" class="hidden">
+      <div class="mstat" id="mStat"></div>
+      <div class="mtools">
+        <label class="btn ghost" for="mFile" style="margin:0;display:inline-block;color:var(--brand)">Open / add CSV&hellip;</label>
+        <input type="file" id="mFile" multiple accept=".csv,text/csv" style="display:none">
+        <input type="text" id="mSearch" placeholder="Search name or ID&hellip;">
+      </div>
+      <div class="mtable" id="mTable"></div>
+      <div class="mtools">
+        <button class="btn" id="mPdf">Print selected (1 PDF)</button>
+        <button class="btn" id="mZip">Selected per file (ZIP)</button>
+        <button class="btn gold" id="mDl">Download master CSV</button>
+        <button class="btn ghost" id="mClear">Clear from this browser</button>
+      </div>
+      <div class="prog hidden" id="mProg"></div>
+      <div class="msg" id="mmsg"></div>
+      <div class="hint">The master list is kept in <b>this browser only</b> (not uploaded anywhere). Every new batch you generate here is added to it automatically. Browsers can lose saved data, so click <b>Download master CSV</b> now and then and keep that file on your laptop / Drive. On another computer, use <b>Open / add CSV</b> with that file.</div>
+    </div>
     <div id="genForm">
       <label for="file">GeoJSON file(s) — you can select several</label>
       <input type="file" id="file" multiple accept=".geojson,.json,application/geo+json,application/json">
@@ -2205,10 +2262,19 @@ var QRCode = (() => {
       <div class="msg ok" id="summary" style="display:block"></div>
       <div class="row">
         <button class="btn gold" id="dlZip">Download all .enc (ZIP)</button>
-        <button class="btn" id="dlPdf">All QR (PDF)</button>
+        <button class="btn" id="dlPdf">All QR (1 PDF)</button>
+        <button class="btn" id="dlPdfZip">QR per file (ZIP)</button>
         <button class="btn ghost" id="dlCsv">ID list (CSV)</button>
       </div>
       <div class="step" id="stepText"></div>
+      <div class="master">
+        <div class="mt">Master CSV</div>
+        <div class="hint" id="masterHint" style="margin-top:4px"></div>
+        <div class="row" style="margin-top:8px">
+          <button class="btn gold" id="addMaster">Add to master</button>
+          <button class="btn ghost" id="dlMaster">Download master CSV</button>
+        </div>
+      </div>
       <div class="list" id="list"></div>
       <button class="btn ghost" id="again" style="margin-top:12px">Start over</button>
     </div>
@@ -2288,26 +2354,115 @@ $("gen").onclick = async () => {
   }
 };
 
-function renderOut() {
-  const nOk = okItems.length, nBad = items.length - nOk;
-  $("summary").textContent = `${nOk} file(s) encrypted` + (nBad ? `, ${nBad} skipped (not valid GeoJSON).` : ".");
-  $("stepText").innerHTML = "Next: <b>Download all .enc (ZIP)</b>, unzip it, and upload the <b>.enc</b> files into the <b>" + CONFIG.dataFolder + "</b> folder of your repository. Print <b>All QR (PDF)</b> and keep the <b>ID list (CSV)</b>. Share the passcode separately.";
+/* ---------- Reprint QR mode ---------- */
+let mode = "new";
+function setMode(m) {
+  mode = m;
+  $("tabNew").classList.toggle("on", m === "new"); $("tabRp").classList.toggle("on", m === "rp"); $("tabMs").classList.toggle("on", m === "ms");
+  $("genForm").classList.toggle("hidden", m !== "new"); $("rpForm").classList.toggle("hidden", m !== "rp"); $("msForm").classList.toggle("hidden", m !== "ms");
+  document.querySelector(".card").classList.toggle("wide", m === "ms"); if (m === "ms") renderMaster();
+  $("genOut").classList.add("hidden"); $("tabs").classList.remove("hidden");
+}
+$("tabNew").onclick = () => setMode("new");
+$("tabRp").onclick = () => setMode("rp");
+$("tabMs").onclick = () => setMode("ms");
+$("rpUrl").value = $("viewerUrl").value;
+$("rpEye").onclick = () => { const p = $("rpPass"), s = p.type === "password"; p.type = s ? "text" : "password"; $("rpEye").textContent = s ? "Hide" : "Show"; };
+const rmsg = (t, c) => { const m = $("rmsg"); m.textContent = t; m.className = "msg " + c; };
+const UUID_RE = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/i;
+
+async function decryptEnv(env, passcode) {
+  const key = await deriveKey(passcode, fromB64(env.salt), env.iter || CONFIG.iterations, "decrypt");
+  const pt = await crypto.subtle.decrypt({ name: "AES-GCM", iv: fromB64(env.iv) }, key, fromB64(env.ct));
+  return JSON.parse(td.decode(pt));
+}
+function parseCsv(text) {
+  const rows = []; let row = [], cur = "", q = false;
+  for (let i = 0; i < text.length; i++) {
+    const c = text[i];
+    if (q) { if (c === '"') { if (text[i + 1] === '"') { cur += '"'; i++; } else q = false; } else cur += c; }
+    else if (c === '"') q = true;
+    else if (c === ",") { row.push(cur); cur = ""; }
+    else if (c === "\n" || c === "\r") { if (c === "\r" && text[i + 1] === "\n") i++; row.push(cur); rows.push(row); row = []; cur = ""; }
+    else cur += c;
+  }
+  if (cur !== "" || row.length) { row.push(cur); rows.push(row); }
+  return rows;
+}
+
+$("rpGo").onclick = async () => {
+  const files = Array.from($("rpFile").files), pass = $("rpPass").value, base = $("rpUrl").value.trim();
+  if (!files.length) { rmsg("Please choose at least one .enc or CSV file.", "err"); return; }
+  if (!/^https:\/\//i.test(base)) { rmsg("Viewer link must start with https://", "err"); return; }
+  rmsg("", ""); $("rpGo").disabled = true; $("rpGo").textContent = "Working..."; $("rpProg").classList.remove("hidden");
+  const baseClean = base.replace(/\/$/, ""), seen = new Set(); items = [];
+  let wrongPass = 0;
+  const add = async (filename, id, link, created) => {
+    if (!id || seen.has(id.toLowerCase())) return; seen.add(id.toLowerCase());
+    const lk = /^https:\/\//i.test(link || "") ? link : baseClean + "/?id=" + id;
+    items.push({ filename, id, link: lk, created: created || "", qr: await qrDataUrl(lk), ok: true });
+  };
+  try {
+    await ensureLibs();
+    for (let i = 0; i < files.length; i++) {
+      const f = files[i]; $("rpProg").textContent = `Reading ${i + 1} of ${files.length}: ${f.name}`;
+      if (/\.csv$/i.test(f.name)) {
+        const rows = parseCsv(await f.text()).filter((r) => r.some((x) => x.trim()));
+        if (!rows.length) continue;
+        const h = rows[0].map((x) => x.trim().toLowerCase()), ci = h.indexOf("id"), cf = h.indexOf("filename"), cl = h.indexOf("link"), cc = h.indexOf("created");
+        if (ci < 0) { items.push({ filename: f.name, ok: false, error: "no id column" }); continue; }
+        for (const r of rows.slice(1)) {
+          const id = (r[ci] || "").trim(); if (!UUID_RE.test(id)) continue;   // skips notes/blank rows
+          await add(cf >= 0 ? (r[cf] || "").trim() : "", id, cl >= 0 ? (r[cl] || "").trim() : "", cc >= 0 ? (r[cc] || "").trim() : "");
+        }
+      } else {
+        const m = f.name.match(UUID_RE), id = m ? m[0] : f.name.replace(/\.enc$/i, "").trim();
+        let filename = "", created = "";
+        try {
+          const env = JSON.parse(await f.text());
+          if (!env || !env.ct || !env.iv || !env.salt) throw new Error("bad");
+          if (pass) { try { const p = await decryptEnv(env, pass); filename = p.filename || ""; created = p.created || ""; } catch (_) { wrongPass++; } }
+        } catch (_) { items.push({ filename: f.name, ok: false, error: "not a valid .enc" }); continue; }
+        await add(filename, id, "", created);
+      }
+    }
+    okItems = items.filter((x) => x.ok);
+    if (!okItems.length) { rmsg("No valid IDs found in the selected files.", "err"); return; }
+    renderOut(wrongPass);
+  } catch (e) {
+    rmsg(e.message || "Failed.", "err");
+  } finally {
+    $("rpGo").disabled = false; $("rpGo").textContent = "Make QR"; $("rpProg").classList.add("hidden");
+  }
+};
+
+function renderOut(wrongPass) {
+  const nOk = okItems.length, nBad = items.length - nOk, rp = mode === "rp";
+  $("dlZip").classList.toggle("hidden", rp);
+  $("summary").textContent = rp
+    ? `${nOk} QR code(s) ready` + (nBad ? `, ${nBad} file(s) skipped.` : ".") + (wrongPass ? ` Passcode did not open ${wrongPass} file(s) — those are named by ID.` : "")
+    : `${nOk} file(s) encrypted` + (nBad ? `, ${nBad} skipped (not valid GeoJSON).` : ".");
+  $("stepText").innerHTML = rp
+    ? "Reprint only: no upload needed — the .enc files are already in your repository. Choose <b>All QR (1 PDF)</b> or <b>QR per file (ZIP)</b>."
+    :"Next: <b>Download all .enc (ZIP)</b>, unzip it, and upload the <b>.enc</b> files into the <b>" + CONFIG.dataFolder + "</b> folder of your repository. Print <b>All QR (1 PDF)</b> or <b>QR per file (ZIP)</b>, and keep the <b>ID list (CSV)</b>. Share the passcode separately.";
   const list = $("list"); list.innerHTML = "";
   items.forEach((it) => {
     const row = document.createElement("div"); row.className = "item";
     if (it.ok) {
       row.innerHTML = '<div style="min-width:0"><div class="nm"></div><div class="id"></div></div><div style="display:flex;gap:10px"><a class="encA">.enc</a><a class="pdfA">QR</a></div>';
-      row.querySelector(".nm").textContent = it.filename;
+      row.querySelector(".nm").textContent = it.filename || it.id;
       row.querySelector(".id").textContent = it.id;
-      row.querySelector(".encA").onclick = () => download(it.id + ".enc", new Blob([JSON.stringify(it.env)], { type: "application/octet-stream" }));
+      if (it.env) row.querySelector(".encA").onclick = () => download(it.id + ".enc", new Blob([JSON.stringify(it.env)], { type: "application/octet-stream" }));
+      else row.querySelector(".encA").remove();
       row.querySelector(".pdfA").onclick = () => onePdf(it);
     } else {
-      row.innerHTML = '<div class="nm"></div><div class="err">skipped</div>';
+      row.innerHTML = '<div class="nm"></div><div class="err"></div>'; row.querySelector(".err").textContent = it.error || "skipped";
       row.querySelector(".nm").textContent = it.filename;
     }
     list.appendChild(row);
   });
-  $("genForm").classList.add("hidden"); $("genOut").classList.remove("hidden");
+  $("genForm").classList.add("hidden"); $("rpForm").classList.add("hidden"); $("msForm").classList.add("hidden"); $("tabs").classList.add("hidden"); $("genOut").classList.remove("hidden");
+  masterAfterBatch();
 }
 
 function drawQrPage(doc, it) {
@@ -2318,7 +2473,8 @@ function drawQrPage(doc, it) {
   doc.setFont("helvetica", "normal"); doc.setFontSize(8.5);
   doc.text("Information in the QR-Code is subjected for export-import purposes only", W / 2, y + size + 57, { align: "center" });
 }
-function onePdf(it) { const { jsPDF } = window.jspdf, doc = new jsPDF({ unit: "pt", format: "a4" }); drawQrPage(doc, it); doc.save(it.id + ".pdf"); }
+function stemName(it) { return (it.filename ? it.filename.replace(/\.geojson$/i, "") : it.id) + ".pdf"; }
+function onePdf(it) { const { jsPDF } = window.jspdf, doc = new jsPDF({ unit: "pt", format: "a4" }); drawQrPage(doc, it); doc.save(stemName(it)); }
 
 $("dlPdf").onclick = () => {
   if (!okItems.length) return;
@@ -2326,18 +2482,122 @@ $("dlPdf").onclick = () => {
   okItems.forEach((it, i) => { if (i > 0) doc.addPage(); drawQrPage(doc, it); });
   doc.save("QR_batch.pdf");
 };
+$("dlPdfZip").onclick = async () => {
+  if (!okItems.length) return;
+  const { jsPDF } = window.jspdf, zip = new JSZip();
+  okItems.forEach((it) => { const doc = new jsPDF({ unit: "pt", format: "a4" }); drawQrPage(doc, it); zip.file(stemName(it), doc.output("blob")); });
+  download("QR_per_file.zip", await zip.generateAsync({ type: "blob" }));
+};
 $("dlZip").onclick = async () => {
   if (!okItems.length) return;
   const zip = new JSZip();
   okItems.forEach((it) => zip.file(it.id + ".enc", JSON.stringify(it.env)));
   download("enc_files.zip", await zip.generateAsync({ type: "blob" }));
 };
+const csvEsc = (v) => '"' + String(v == null ? "" : v).replace(/"/g, '""') + '"';
+const toCsv = (rows) => rows.map((r) => r.map(csvEsc).join(",")).join("\r\n");
+/* ---------- Master list (kept in this browser) ---------- */
+const MKEY = "geoqr_master_v1";
+let master = [];   // [{filename,id,link,created}]
+try { master = JSON.parse(localStorage.getItem(MKEY) || "[]"); if (!Array.isArray(master)) master = []; } catch (_) { master = []; }
+function saveMaster() { try { localStorage.setItem(MKEY, JSON.stringify(master)); return true; } catch (_) { return false; } }
+function mergeIntoMaster(recs) {
+  const idx = new Map(master.map((r, i) => [r.id.toLowerCase(), i])); let added = 0;
+  for (const r of recs) {
+    if (!r.id || !UUID_RE.test(r.id)) continue;
+    const i = idx.get(r.id.toLowerCase());
+    if (i === undefined) { idx.set(r.id.toLowerCase(), master.length); master.push({ filename: r.filename || "", id: r.id, link: r.link || "", created: r.created || "" }); added++; }
+    else for (const f of ["filename", "link", "created"]) if (!master[i][f] && r[f]) master[i][f] = r[f];
+  }
+  const ok = saveMaster(); return { added, ok };
+}
+function csvRecords(text) {
+  const rows = parseCsv(text).filter((r) => r.some((x) => x.trim()));
+  const h = (rows[0] || []).map((x) => x.trim().toLowerCase()), ci = h.indexOf("id");
+  if (ci < 0) return null;
+  const col = (r, n) => { const i = h.indexOf(n); return i >= 0 ? (r[i] || "").trim() : ""; };
+  const out = []; let dropped = 0;
+  for (const r of rows.slice(1)) { const id = (r[ci] || "").trim(); if (!UUID_RE.test(id)) { dropped++; continue; } out.push({ filename: col(r, "filename"), id, link: col(r, "link"), created: col(r, "created") }); }
+  return { out, dropped };
+}
+function masterCsvBlob() {
+  const rows = [["filename", "id", "link", "created"]].concat(master.map((r) => [r.filename, r.id, r.link, r.created]));
+  return new Blob(["\ufeff" + toCsv(rows)], { type: "text/csv" });
+}
+const stamp = () => { const d = new Date(), p = (n) => String(n).padStart(2, "0"); return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`; };
+const dlMasterCsv = () => download(`qr_master_${stamp()}.csv`, masterCsvBlob());
+const mmsg = (t, c) => { const m = $("mmsg"); m.textContent = t; m.className = "msg " + c; };
+const mBase = () => ($("viewerUrl").value || "").trim().replace(/\/$/, "");
+const recLink = (r) => (/^https:\/\//i.test(r.link || "") ? r.link : mBase() + "/?id=" + r.id);
+
+function renderMaster() {
+  $("mStat").innerHTML = master.length ? `<b>${master.length}</b> QR code(s) in the master list on this browser.` : "No master list yet. Click <b>Open / add CSV</b> to load your <b>qr_master.csv</b> (or any ID list CSV), or generate a batch — it is added here automatically.";
+  const q = $("mSearch").value.trim().toLowerCase();
+  const rows = master.map((r, i) => ({ r, i })).filter(({ r }) => !q || (r.filename + " " + r.id).toLowerCase().includes(q));
+  const t = $("mTable");
+  if (!rows.length) { t.innerHTML = '<div class="empty">' + (master.length ? "No match." : "Empty.") + "</div>"; return; }
+  t.innerHTML = '<table><thead><tr><th class="ck"><input type="checkbox" id="mAll"></th><th>No.</th><th>File name</th><th>ID</th><th>Created</th><th>QR</th></tr></thead><tbody></tbody></table>';
+  const tb = t.querySelector("tbody");
+  rows.forEach(({ r, i }, n) => {
+    const tr = document.createElement("tr");
+    tr.innerHTML = '<td class="ck"><input type="checkbox" class="mck"></td><td class="no"></td><td class="nm"></td><td class="id"></td><td class="cr"></td><td><a class="mq">PDF</a></td>';
+    tr.querySelector(".mck").dataset.i = i;
+    tr.querySelector(".no").textContent = (n + 1) + ".";
+    tr.querySelector(".nm").textContent = r.filename || "(no name)";
+    tr.querySelector(".id").textContent = r.id;
+    tr.querySelector(".cr").textContent = r.created || "";
+    tr.querySelector(".mq").onclick = async () => { try { await ensureLibs(); onePdf(await toItem(r)); } catch (e) { mmsg(e.message || "Failed.", "err"); } };
+    tb.appendChild(tr);
+  });
+  $("mAll").onchange = (e) => t.querySelectorAll(".mck").forEach((c) => (c.checked = e.target.checked));
+}
+async function toItem(r) { const link = recLink(r); return { filename: r.filename, id: r.id, link, created: r.created, qr: await qrDataUrl(link), ok: true }; }
+async function selectedItems() {
+  const idx = Array.from(document.querySelectorAll(".mck:checked")).map((c) => +c.dataset.i);
+  if (!idx.length) { mmsg("Tick one or more rows first (the box in the header selects all shown).", "err"); return null; }
+  if (!/^https:\/\//i.test(mBase()) && idx.some((i) => !/^https:\/\//i.test(master[i].link || ""))) { mmsg("Viewer link is missing — set it in the New tab.", "err"); return null; }
+  mmsg("", ""); await ensureLibs(); $("mProg").classList.remove("hidden");
+  const out = [];
+  for (let k = 0; k < idx.length; k++) { $("mProg").textContent = `Preparing ${k + 1} of ${idx.length}`; out.push(await toItem(master[idx[k]])); }
+  $("mProg").classList.add("hidden"); return out;
+}
+$("mSearch").oninput = renderMaster;
+$("mFile").onchange = async () => {
+  let added = 0, dropped = 0, bad = 0, ok = true;
+  for (const f of Array.from($("mFile").files)) {
+    const res = csvRecords(await f.text());
+    if (!res) { bad++; continue; }
+    const m = mergeIntoMaster(res.out); added += m.added; ok = ok && m.ok; dropped += res.dropped;
+  }
+  $("mFile").value = ""; renderMaster();
+  mmsg(`${added} new QR code(s) added.` + (dropped ? ` ${dropped} non-QR line(s) (notes, passcodes) left out.` : "") + (bad ? ` ${bad} file(s) had no 'id' column.` : "") + (ok ? "" : " Warning: this browser would not save the list — download the master CSV to keep it."), ok && !bad ? "ok" : "err");
+};
+$("mPdf").onclick = async () => { const its = await selectedItems(); if (!its) return; const { jsPDF } = window.jspdf, doc = new jsPDF({ unit: "pt", format: "a4" }); its.forEach((it, i) => { if (i) doc.addPage(); drawQrPage(doc, it); }); doc.save(its.length === 1 ? stemName(its[0]) : `QR_selected_${stamp()}.pdf`); };
+$("mZip").onclick = async () => { const its = await selectedItems(); if (!its) return; const { jsPDF } = window.jspdf, zip = new JSZip(); its.forEach((it) => { const doc = new jsPDF({ unit: "pt", format: "a4" }); drawQrPage(doc, it); zip.file(stemName(it), doc.output("blob")); }); download(`QR_selected_${stamp()}.zip`, await zip.generateAsync({ type: "blob" })); };
+$("mDl").onclick = () => { if (!master.length) { mmsg("The master list is empty.", "err"); return; } dlMasterCsv(); };
+$("mClear").onclick = () => { if (!master.length) return; dlMasterCsv(); master = []; saveMaster(); renderMaster(); mmsg("Cleared from this browser. A backup copy of the list was downloaded first.", "ok"); };
+
+// after a batch: new codes go into the master automatically; reprints can be added with one click
+function masterAfterBatch() {
+  const rp = mode === "rp";
+  if (!rp) {
+    const m = mergeIntoMaster(okItems);
+    $("masterHint").innerHTML = (m.ok ? `Added to the master list on this browser: <b>${m.added}</b> new, <b>${master.length}</b> in total.` : "This browser would not save the master list — download it now.") + " Download a backup copy now and then.";
+    $("addMaster").classList.add("hidden");
+  } else {
+    $("masterHint").innerHTML = `The master list on this browser has <b>${master.length}</b> QR code(s). Add these to it if they are not there yet.`;
+    $("addMaster").classList.remove("hidden");
+  }
+}
+$("addMaster").onclick = () => { const m = mergeIntoMaster(okItems); $("masterHint").innerHTML = `${m.added} new added — <b>${master.length}</b> in total.` + (m.ok ? "" : " (browser would not save — download it now)"); };
+$("dlMaster").onclick = () => { if (!master.length) return; dlMasterCsv(); };
+renderMaster();
 $("dlCsv").onclick = () => {
   const esc = (s) => '"' + String(s).replace(/"/g, '""') + '"';
   const rows = [["filename", "id", "link", "created"]].concat(okItems.map((it) => [it.filename, it.id, it.link, it.created]));
   download("qr_id_list.csv", new Blob([rows.map((r) => r.map(esc).join(",")).join("\r\n")], { type: "text/csv" }));
 };
-$("again").onclick = () => { items = []; okItems = []; $("genOut").classList.add("hidden"); $("genForm").classList.remove("hidden"); $("file").value = ""; $("gpass").value = ""; $("gpass2").value = ""; gmsg("", ""); };
+$("again").onclick = () => { items = []; okItems = []; $("file").value = ""; $("gpass").value = ""; $("gpass2").value = ""; $("rpFile").value = ""; $("rpPass").value = ""; gmsg("", ""); rmsg("", ""); setMode(mode); };
 </script>
 </body>
 </html>
