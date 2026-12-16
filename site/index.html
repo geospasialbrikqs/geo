@@ -74,7 +74,7 @@ input:focus { border-color: var(--brand-2); box-shadow: 0 0 0 3px rgba(46,125,85
       <div id="map"></div>
       <div class="stats" id="stats"></div>
       <div class="row">
-        <button class="btn gold" id="dl">Download GeoJSON</button>
+        <button class="btn gold" id="dl">Download GeoJSON (ZIP)</button>
         <button class="btn ghost" id="lock">Lock again</button>
       </div>
     </div>
@@ -84,7 +84,7 @@ input:focus { border-color: var(--brand-2); box-shadow: 0 0 0 3px rgba(46,125,85
 </div>
 
 <script>
-const CONFIG = { dataFolder: "data/" };
+const CONFIG = { dataFolder: "data/", zipPrefix: "IDN-GEO-" };   // download name: <zipPrefix><UUID>.zip
 const $ = (id) => document.getElementById(id);
 const docId = (new URLSearchParams(location.search).get("id") || "").trim();
 const validId = /^[A-Za-z0-9-]{8,64}$/.test(docId);
@@ -139,7 +139,7 @@ function showResult() {
     if (!map) {
       map = L.map("map");
       const sat = L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}", { maxZoom: 19, attribution: "Imagery &copy; Esri" });
-      const osm = L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", { maxZoom: 19, attribution: "&copy; OpenStreetMap" });
+      const osm = L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}", { maxZoom:19, attribution:"Street &copy; Esri" });
       sat.addTo(map); L.control.layers({ "Satellite": sat, "Street": osm }).addTo(map);
     }
     const layer = L.geoJSON(gj, { style: { color: "#f0cf6e", weight: 2.5, fillOpacity: .25 },
@@ -164,8 +164,27 @@ function popupHtml(f) {
   return `<div style="font:12px system-ui,sans-serif"><table style="border-collapse:collapse">${rows}</table>${coordBtn}</div>`;
 }
 window.copyCoord = (lat, lon) => { navigator.clipboard && navigator.clipboard.writeText(lat + ", " + lon); };
-$("dl").onclick = () => { const blob = new Blob([JSON.stringify(payload.geojson, null, 2)], { type: "application/geo+json" });
-  const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = payload.filename || (docId + ".geojson"); a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 2000); };
+function loadJSZip() {
+  if (window.JSZip) return Promise.resolve();
+  return new Promise((res, rej) => { const sc = document.createElement("script");
+    sc.src = "https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"; sc.onload = res; sc.onerror = () => rej(new Error("zip")); document.head.appendChild(sc); });
+}
+function saveBlob(name, blob) { const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 3000); }
+$("dl").onclick = async () => {
+  const btn = $("dl"), label = btn.textContent;
+  let inner = (payload.filename || (docId + ".geojson")).replace(/[\\/:*?"<>|]+/g, "_");
+  if (!/\.(geo)?json$/i.test(inner)) inner += ".geojson";
+  const geoBlob = new Blob([JSON.stringify(payload.geojson, null, 2)], { type: "application/geo+json" });
+  btn.disabled = true; btn.textContent = "Preparing ZIP...";
+  try {
+    await loadJSZip();
+    const zip = new JSZip(); zip.file(inner, geoBlob);
+    const out = await zip.generateAsync({ type: "blob", compression: "DEFLATE", compressionOptions: { level: 9 } });
+    saveBlob(CONFIG.zipPrefix + docId + ".zip", out);
+  } catch (e) {
+    saveBlob(inner, geoBlob);   // fallback: plain GeoJSON if the ZIP library cannot load
+  } finally { btn.disabled = false; btn.textContent = label; }
+};
 $("lock").onclick = () => location.reload();
 </script>
 </body>
